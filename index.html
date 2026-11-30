@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sumas decimales · Nivel 3 · Profesor Carlos Huancaya Matos</title>
+<style>
+:root{color-scheme:light;font-family:"Trebuchet MS",system-ui,sans-serif;color:#2c2449;background:#f4efff}
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;background:radial-gradient(ellipse at top left,#dcf8ed,transparent 57%),radial-gradient(ellipse at bottom right,#ffead5,transparent 55%),#f4efff;display:grid;place-items:center;padding:24px 14px}
+main{width:min(100%,630px);padding:clamp(22px,6vw,45px);border:2px solid #fff;border-radius:32px;background:#fffdf9;box-shadow:0 18px 55px #65469a23;text-align:center}
+.motif{width:68px;height:64px;border-radius:22px;background:#e9dfff;color:#5a358e;margin:auto;display:grid;place-items:center;font-size:40px;font-weight:bold;transform:rotate(-7deg)}
+h1{font-size:clamp(1.8rem,6vw,2.7rem);margin:17px 0 6px;letter-spacing:-.035em}
+.teacher{color:#54476c;margin:0 0 26px}
+h2{font-size:1.28rem;margin:0 0 10px}
+label{display:block;font-weight:bold;margin-bottom:6px}
+small{display:block;color:#54476c;margin-top:7px}
+input{font:inherit;color:inherit;width:8.5rem;max-width:100%;padding:10px;text-align:center;border:2px solid #8d78b3;border-radius:13px;background:white}
+#answer{font-size:1.45rem;font-weight:bold}
+button{font:inherit;font-weight:bold;min-height:48px;padding:10px 19px;border-radius:14px;border:0;background:#6744a3;color:white;cursor:pointer}
+button.secondary{background:#d0ebdf;color:#234c3e}
+button:disabled{background:#eeebf0;color:#655d6d;cursor:default}
+:focus-visible{outline:3px solid #216750;outline-offset:4px}
+[hidden]{display:none!important}
+.progress{display:flex;justify-content:space-between;gap:8px;font-weight:bold}
+progress{width:100%;height:13px;border:0;border-radius:20px;background:#eae1f7;appearance:none;margin:8px 0 17px;overflow:hidden}
+progress::-webkit-progress-bar{background:#eae1f7}
+progress::-webkit-progress-value{background:#8254bf}
+progress::-moz-progress-bar{background:#8254bf}
+.problem{padding:18px 6px;background:#efe6ff;border-radius:22px;font-size:clamp(1.75rem,7.4vw,3.1rem);font-weight:bold;font-variant-numeric:tabular-nums;margin:0 0 15px}
+.vertical-sum{display:inline-grid;grid-template-columns:auto auto;column-gap:.5ch;line-height:1.12;padding:0 .25ch .15em;border-bottom:.075em solid currentColor;font-family:ui-monospace,Consolas,monospace}
+.addend{grid-column:2;text-align:right}
+.plus{grid-column:1;grid-row:2}
+.visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.actions{display:flex;justify-content:center;flex-wrap:wrap;gap:8px}
+#feedback{min-height:3em;margin:12px 0 0;font-weight:bold;color:#874224}
+#feedback.success{color:#215e45}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+</style>
+</head>
+<body>
+<main>
+<div class="motif" aria-hidden="true">+</div>
+<h1>Sumas decimales · Nivel 3</h1>
+<p class="teacher">Profesor Carlos Huancaya Matos</p>
+<section id="quiz">
+<div class="progress"><span id="counter"></span><span id="solved"></span></div>
+<progress id="progress" max="30" value="0" aria-label="Ejercicios resueltos"></progress>
+<h2 class="problem">
+  <span id="problem" class="visually-hidden"></span>
+  <span class="vertical-sum" aria-hidden="true">
+    <span class="addend" id="topAddend"></span>
+    <span class="plus">+</span>
+    <span class="addend" id="bottomAddend"></span>
+  </span>
+</h2>
+<form id="quizForm" novalidate>
+<label for="answer">Escribe el resultado</label>
+<input id="answer" type="text" inputmode="decimal" maxlength="12" autocomplete="off" aria-describedby="problem hint feedback">
+<small id="hint">Puedes usar coma o punto decimal.</small>
+<p id="feedback" role="status"></p>
+<div class="actions">
+<button id="check">Comprobar</button>
+<button type="button" class="secondary" id="next" disabled>Siguiente</button>
+</div>
+</form>
+</section>
+<section id="done" hidden>
+<h2 id="finishTitle" tabindex="-1">¡Completaste los 30 ejercicios!</h2>
+<p>Resolviste correctamente todas las sumas. ¡Buen trabajo!</p>
+</section>
+</main>
+<canvas id="confetti" aria-hidden="true"></canvas>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+// Cada número representa diezmilésimas para comprobar las sumas sin redondeos.
+const sums = [
+  [27480,15960],[40850,39670],[67390,24860],[86000,17950],[99040,71870],
+  [123570,58960],[140680,39470],[29500,60870],[59990,23760],[70960,49080],
+  [108250,84970],[37640,92380],[156890,74560],[8750,9670],[199970,10080],
+  [27486,15937],[40835,39678],[63597,24866],[81900,17956],[99048,71875],
+  [120379,58964],[140682,39479],[29508,60870],[59998,23765],[70967,49086],
+  [108259,84974],[37648,92387],[156892,74569],[8759,9672],[199975,10089]
+];
+const scale = 10000;
+const precision = 4;
+const format = (value, places = precision) => (value / scale).toFixed(places).replace('.', ',');
+const answer = byId('answer');
+const feedback = byId('feedback');
+const next = byId('next');
+const check = byId('check');
+const pc = new URLSearchParams(location.search).get('pc');
+const order = exerciseOrder(Number(pc));
+let position = 0;
+let correct = false;
+
+function exerciseOrder(pc) {
+  if (Number.isInteger(pc) && pc >= 1 && pc <= sums.length) {
+    const offset = pc - 1;
+    return sums.slice(offset).concat(sums.slice(0, offset));
+  }
+  const shuffled = sums.slice();
+  for (let index = shuffled.length - 1; index > 0; index--) {
+    const random = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[random]] = [shuffled[random], shuffled[index]];
+  }
+  return shuffled;
+}
+
+function exercisePrecision(left, right) {
+  return left % 10 === 0 && right % 10 === 0 ? 3 : 4;
+}
+
+function renderExercise() {
+  const [left, right] = order[position];
+  byId('counter').textContent = 'Ejercicio ' + (position + 1) + ' de ' + order.length;
+  const decimalPlaces = exercisePrecision(left, right);
+  byId('topAddend').textContent = format(left, decimalPlaces);
+  byId('bottomAddend').textContent = format(right, decimalPlaces);
+  byId('problem').textContent = format(left, decimalPlaces) + ' más ' + format(right, decimalPlaces);
+  byId('solved').textContent = position + ' resueltos';
+  answer.value = '';
+  answer.readOnly = false;
+  answer.removeAttribute('aria-invalid');
+  feedback.textContent = '';
+  feedback.className = '';
+  correct = false;
+  check.disabled = false;
+  next.disabled = true;
+  next.textContent = position === order.length - 1 ? 'Finalizar' : 'Siguiente';
+  answer.focus();
+}
+
+byId('quizForm').addEventListener('submit', event => {
+  event.preventDefault();
+  if (correct) return;
+  const match = /^(\d+)(?:[,.](\d{1,4})0*)?$/.exec(answer.value.trim());
+  const units = match ? Number(match[1]) * scale + Number((match[2] || '').padEnd(precision, '0')) : NaN;
+  const [left, right] = order[position];
+  if (units !== left + right) {
+    answer.setAttribute('aria-invalid', 'true');
+    feedback.textContent = match
+      ? 'Inténtalo otra vez. Suma las cifras de la misma posición.'
+      : 'Escribe un número. Por ejemplo, 2,5.';
+    answer.focus();
+    return;
+  }
+
+  correct = true;
+  feedback.className = 'success';
+  const decimalPlaces = exercisePrecision(left, right);
+  feedback.textContent = '¡Correcto! ' + format(left, decimalPlaces) + ' + ' + format(right, decimalPlaces) + ' = ' + format(units, decimalPlaces);
+  answer.removeAttribute('aria-invalid');
+  answer.readOnly = true;
+  check.disabled = true;
+  next.disabled = false;
+  byId('progress').value = position + 1;
+  byId('solved').textContent = (position + 1) + ' resueltos';
+  celebrate();
+  next.focus();
+});
+
+next.addEventListener('click', () => {
+  if (!correct) return;
+  position++;
+  if (position < order.length) {
+    renderExercise();
+    return;
+  }
+  byId('quiz').hidden = true;
+  byId('done').hidden = false;
+  byId('finishTitle').focus();
+  celebrate();
+});
+
+const canvas = byId('confetti');
+const ctx = canvas.getContext('2d');
+const colors = ['#a377e0','#ed89ad','#61bba1','#f5b75d','#78a8e6'];
+let animation;
+
+function celebrate() {
+  if (!ctx || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  cancelAnimationFrame(animation);
+  canvas.width = innerWidth;
+  canvas.height = innerHeight;
+  const pieces = Array.from({length: 95}, (_, index) => ({
+    x: canvas.width * (index % 2 ? .22 : .78),
+    y: canvas.height * .6,
+    vx: (Math.random() - .5) * 13,
+    vy: -4 - Math.random() * 15,
+    angle: Math.random() * Math.PI,
+    color: colors[index % colors.length]
+  }));
+  let start;
+  function draw(time) {
+    start ??= time;
+    const elapsed = (time - start) / 16.67;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (elapsed > 80) return;
+    ctx.globalAlpha = Math.min(1, (80 - elapsed) / 20);
+    for (const piece of pieces) {
+      ctx.save();
+      ctx.translate(piece.x + piece.vx * elapsed, piece.y + piece.vy * elapsed + .18 * elapsed ** 2);
+      ctx.rotate(piece.angle + elapsed * .09);
+      ctx.fillStyle = piece.color;
+      ctx.fillRect(-4, -3, 8, 6);
+      ctx.restore();
+    }
+    animation = requestAnimationFrame(draw);
+  }
+  animation = requestAnimationFrame(draw);
+}
+renderExercise();
+</script>
+</body>
+</html>
